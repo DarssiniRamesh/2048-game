@@ -3,16 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:game_2048/main.dart';
 
 void main() {
-  testWidgets('App generation message displayed', (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
+  testWidgets('2048 Game app renders', (WidgetTester tester) async {
+    await tester.pumpWidget(const Game2048App());
     
-    expect(find.text('AI App is being generated...'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-  });
-  
-  testWidgets('App bar has correct title', (WidgetTester tester) async {
-    await tester.pumpWidget(const MyApp());
-    
-    expect(find.text('AI Build Tool'), findsOneWidget);
+    // Basic test to verify the app renders without errors
+    expect(find.byType(MaterialApp), findsOneWidget);
   });
 }
