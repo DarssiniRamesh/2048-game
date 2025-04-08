@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../models/tile.dart' as model;
+import '../providers/settings_provider.dart';
 
 /// A widget that represents a single tile in the 2048 game.
 /// 
 /// This widget renders a tile with a specific value, position, and animation state.
 /// It handles the styling and animations for the tile based on its value and state.
-class TileWidget extends StatelessWidget {
+class TileWidget extends StatefulWidget {
   /// The tile model containing the value, position, and state information.
   final model.Tile tile;
   
@@ -28,49 +31,144 @@ class TileWidget extends StatelessWidget {
   });
 
   @override
+  State<TileWidget> createState() => _TileWidgetState();
+}
+
+class _TileWidgetState extends State<TileWidget> with SingleTickerProviderStateMixin {
+  late AnimationController _appearController;
+  late Animation<double> _scaleAnimation;
+  late Animation<double> _opacityAnimation;
+  
+  @override
+  void initState() {
+    super.initState();
+    _appearController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    );
+    
+    _scaleAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _appearController,
+      curve: Curves.easeOutBack,
+    ));
+    
+    _opacityAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _appearController,
+      curve: Curves.easeIn,
+    ));
+    
+    // Start the animation if it's a new tile
+    if (widget.tile.isNew || widget.tile.isMerged) {
+      _appearController.forward(from: 0.0);
+    } else {
+      _appearController.value = 1.0;
+    }
+  }
+  
+  @override
+  void didUpdateWidget(TileWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    
+    // Restart the animation if the tile has changed to a new or merged state
+    if ((widget.tile.isNew && !oldWidget.tile.isNew) || 
+        (widget.tile.isMerged && !oldWidget.tile.isMerged)) {
+      _appearController.forward(from: 0.0);
+    }
+    
+    // If the value changed (due to merge), play a pulse animation
+    if (widget.tile.value != oldWidget.tile.value && widget.tile.isMerged) {
+      _appearController.forward(from: 0.0);
+    }
+  }
+  
+  @override
+  void dispose() {
+    _appearController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
+    final animationsEnabled = settingsProvider.animationsEnabled;
+    final animationSpeed = settingsProvider.animationSpeed;
+    
     // Calculate the position of the tile on the screen
-    final position = tile.position;
+    final position = widget.tile.position;
+    
+    // Calculate the current offset
     final offset = Offset(
-      position.column * (cellSize + cellPadding) + cellPadding,
-      position.row * (cellSize + cellPadding) + cellPadding,
+      position.column * (widget.cellSize + widget.cellPadding) + widget.cellPadding,
+      position.row * (widget.cellSize + widget.cellPadding) + widget.cellPadding,
     );
     
     // Get the styling for the tile based on its value
-    final tileStyle = _getTileStyle(tile.value);
+    final tileStyle = _getTileStyle(widget.tile.value);
+    
+    // Calculate the animation duration based on the animation speed setting
+    final effectiveDuration = animationsEnabled 
+        ? Duration(milliseconds: (widget.animationDuration.inMilliseconds / animationSpeed).round())
+        : Duration.zero;
     
     return AnimatedPositioned(
-      duration: animationDuration,
+      duration: effectiveDuration,
       curve: Curves.easeInOut,
       left: offset.dx,
       top: offset.dy,
       child: Semantics(
-        label: 'Tile with value ${tile.value}',
-        child: AnimatedContainer(
-          duration: animationDuration,
-          curve: Curves.easeInOut,
-          width: cellSize,
-          height: cellSize,
-          decoration: BoxDecoration(
-            color: tileStyle.backgroundColor,
-            borderRadius: BorderRadius.circular(8.0),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withAlpha(26),
-                blurRadius: 2.0,
-                offset: const Offset(0, 2),
+        label: 'Tile with value ${widget.tile.value}',
+        child: AnimatedBuilder(
+          animation: _appearController,
+          builder: (context, child) {
+            // Scale factor for new or merged tiles
+            double scaleFactor = 1.0;
+            if (widget.tile.isNew) {
+              // New tiles grow from 0.0 to 1.0
+              scaleFactor = _scaleAnimation.value;
+            } else if (widget.tile.isMerged) {
+              // Merged tiles pulse (grow slightly larger then back to normal)
+              scaleFactor = 1.0 + (_scaleAnimation.value * 0.2); // Pulse by 20%
+            }
+            
+            return Opacity(
+              opacity: widget.tile.isNew ? _opacityAnimation.value : 1.0,
+              child: Transform.scale(
+                scale: animationsEnabled ? scaleFactor : 1.0,
+                child: AnimatedContainer(
+                  duration: effectiveDuration,
+                  curve: Curves.easeInOut,
+                  width: widget.cellSize,
+                  height: widget.cellSize,
+                  decoration: BoxDecoration(
+                    color: tileStyle.backgroundColor,
+                    borderRadius: BorderRadius.circular(8.0),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(26),
+                        blurRadius: 2.0,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: AnimatedDefaultTextStyle(
+                      duration: effectiveDuration,
+                      style: tileStyle.textStyle,
+                      child: Text(
+                        '${widget.tile.value}',
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ],
-          ),
-          child: Center(
-            child: AnimatedDefaultTextStyle(
-              duration: animationDuration,
-              style: tileStyle.textStyle,
-              child: Text(
-                '${tile.value}',
-              ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
