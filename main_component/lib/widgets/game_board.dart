@@ -33,8 +33,8 @@ class _GameBoardWidgetState extends State<GameBoardWidget> with SingleTickerProv
   bool _isSwipeValid = false;
   
   // Animation controller for swipe feedback
-  late AnimationController _swipeFeedbackController;
-  late Animation<double> _swipeFeedbackAnimation;
+  late final AnimationController _swipeFeedbackController;
+  late final Animation<double> _swipeFeedbackAnimation;
 
   @override
   void initState() {
@@ -83,136 +83,164 @@ class _GameBoardWidgetState extends State<GameBoardWidget> with SingleTickerProv
     );
     
     return LayoutBuilder(
-      builder: (context, constraints) {
+      builder: (BuildContext context, BoxConstraints constraints) {
         // Calculate the size of the game board based on the available space
         final boardSize = constraints.maxWidth;
         final cellSize = (boardSize - 40) / 4; // 40 = padding (5 * 8)
         final cellPadding = 8.0;
         
-        return Semantics(
-          label: 'Game board',
-          hint: 'Swipe up, down, left, or right to move tiles',
-          child: GestureDetector(
-            onPanStart: (details) {
-              if (!isAnimating) {
-                _startSwipePosition = details.localPosition;
+        return Focus(
+          autofocus: true,
+          onKeyEvent: (node, event) {
+            if (event is KeyDownEvent) {
+              if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                gameProvider.move(Direction.up);
+                return KeyEventResult.handled;
+              } else if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+                gameProvider.move(Direction.down);
+                return KeyEventResult.handled;
+              } else if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+                gameProvider.move(Direction.left);
+                return KeyEventResult.handled;
+              } else if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+                gameProvider.move(Direction.right);
+                return KeyEventResult.handled;
               }
-            },
-            onPanUpdate: (details) {
-              if (_startSwipePosition != null && !isAnimating) {
-                setState(() {
-                  _currentSwipePosition = details.localPosition;
-                  
-                  // Calculate swipe distance and direction
-                  final dx = _currentSwipePosition!.dx - _startSwipePosition!.dx;
-                  final dy = _currentSwipePosition!.dy - _startSwipePosition!.dy;
-                  
-                  // Determine the swipe direction based on the distance
-                  if (dx.abs() > dy.abs() && dx.abs() > _swipeThreshold) {
-                    // Horizontal swipe
-                    _swipeDirection = dx > 0 ? Direction.right : Direction.left;
-                    _isSwipeValid = true;
-                  } else if (dy.abs() > dx.abs() && dy.abs() > _swipeThreshold) {
-                    // Vertical swipe
-                    _swipeDirection = dy > 0 ? Direction.down : Direction.up;
-                    _isSwipeValid = true;
-                  } else {
-                    _swipeDirection = null;
-                    _isSwipeValid = false;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: MergeSemantics(
+            child: Semantics(
+              label: 'Game board',
+              value: 'Current score: ${gameProvider.score}',
+              hint: 'Swipe up, down, left, or right to move tiles. Use arrow keys for keyboard navigation.',
+              increasedValue: 'Move up',
+              decreasedValue: 'Move down',
+              child: GestureDetector(
+                onPanStart: (details) {
+                  if (!isAnimating) {
+                    _startSwipePosition = details.localPosition;
                   }
-                });
-              }
-            },
-            onPanEnd: (details) async {
-              if (_startSwipePosition != null && !isAnimating) {
-                final velocity = details.velocity.pixelsPerSecond;
-                final dx = velocity.dx;
-                final dy = velocity.dy;
-                Direction? moveDirection;
-                
-                // First check if we already have a valid swipe direction from onPanUpdate
-                if (_isSwipeValid && _swipeDirection != null) {
-                  moveDirection = _swipeDirection;
-                } 
-                // If not, determine direction based on velocity
-                else if (dx.abs() > dy.abs() && dx.abs() > _minSwipeVelocity) {
-                  // Horizontal swipe
-                  moveDirection = dx > 0 ? Direction.right : Direction.left;
-                } else if (dy.abs() > dx.abs() && dy.abs() > _minSwipeVelocity) {
-                  // Vertical swipe
-                  moveDirection = dy > 0 ? Direction.down : Direction.up;
-                }
-                
-                // Reset swipe tracking variables
-                setState(() {
-                  _startSwipePosition = null;
-                  _currentSwipePosition = null;
-                  _swipeDirection = null;
-                  _isSwipeValid = false;
-                });
-                
-                // Execute the move if we have a valid direction
-                if (moveDirection != null) {
-                  // Check if the move is valid before applying haptic feedback
-                  if (gameProvider.board.canMoveInDirection(moveDirection)) {
-                    // Provide haptic feedback if enabled
-                    if (settingsProvider.hapticFeedbackEnabled) {
-                      HapticFeedback.mediumImpact();
+                },
+                onPanUpdate: (details) {
+                  if (_startSwipePosition != null && !isAnimating) {
+                    setState(() {
+                      _currentSwipePosition = details.localPosition;
+                      
+                      // Calculate swipe distance and direction
+                      final dx = _currentSwipePosition!.dx - _startSwipePosition!.dx;
+                      final dy = _currentSwipePosition!.dy - _startSwipePosition!.dy;
+                      
+                      // Determine the swipe direction based on the distance
+                      if (dx.abs() > dy.abs() && dx.abs() > _swipeThreshold) {
+                        // Horizontal swipe
+                        _swipeDirection = dx > 0 ? Direction.right : Direction.left;
+                        _isSwipeValid = true;
+                      } else if (dy.abs() > dx.abs() && dy.abs() > _swipeThreshold) {
+                        // Vertical swipe
+                        _swipeDirection = dy > 0 ? Direction.down : Direction.up;
+                        _isSwipeValid = true;
+                      } else {
+                        _swipeDirection = null;
+                        _isSwipeValid = false;
+                      }
+                    });
+                  }
+                },
+                onPanEnd: (details) async {
+                  if (_startSwipePosition != null && !isAnimating) {
+                    final velocity = details.velocity.pixelsPerSecond;
+                    final dx = velocity.dx;
+                    final dy = velocity.dy;
+                    Direction? moveDirection;
+                    
+                    // First check if we already have a valid swipe direction from onPanUpdate
+                    if (_isSwipeValid && _swipeDirection != null) {
+                      moveDirection = _swipeDirection;
+                    } 
+                    // If not, determine direction based on velocity
+                    else if (dx.abs() > dy.abs() && dx.abs() > _minSwipeVelocity) {
+                      // Horizontal swipe
+                      moveDirection = dx > 0 ? Direction.right : Direction.left;
+                    } else if (dy.abs() > dx.abs() && dy.abs() > _minSwipeVelocity) {
+                      // Vertical swipe
+                      moveDirection = dy > 0 ? Direction.down : Direction.up;
                     }
                     
-                    // Show swipe feedback animation
-                    if (settingsProvider.animationsEnabled) {
-                      _swipeFeedbackController.forward(from: 0.0);
-                    }
+                    // Reset swipe tracking variables
+                    setState(() {
+                      _startSwipePosition = null;
+                      _currentSwipePosition = null;
+                      _swipeDirection = null;
+                      _isSwipeValid = false;
+                    });
                     
-                    // Execute the move
-                    await gameProvider.move(moveDirection);
+                    // Execute the move if we have a valid direction
+                    if (moveDirection != null) {
+                      // Check if the move is valid before applying haptic feedback
+                      if (gameProvider.board.canMoveInDirection(moveDirection)) {
+                        // Provide haptic feedback if enabled
+                        if (settingsProvider.hapticFeedbackEnabled) {
+                          HapticFeedback.mediumImpact();
+                        }
+                        
+                        // Show swipe feedback animation
+                        if (settingsProvider.animationsEnabled) {
+                          _swipeFeedbackController.forward(from: 0.0);
+                        }
+                        
+                        // Execute the move
+                        await gameProvider.move(moveDirection);
+                      }
+                    }
                   }
-                }
-              }
-            },
-            child: Container(
-              width: boardSize,
-              height: boardSize,
-              padding: const EdgeInsets.all(8.0),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(8.0),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withAlpha(26),
-                    blurRadius: 4.0,
-                    offset: const Offset(0, 2),
+                },
+                child: Container(
+                  width: boardSize,
+                  height: boardSize,
+                  padding: const EdgeInsets.all(8.0),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(8.0),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(26),
+                        blurRadius: 4.0,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              child: Stack(
-                children: [
-                  // Background grid cells
-                  ..._buildGridCells(cellSize, cellPadding),
-                  
-                  // Tiles
-                  ..._buildTiles(
-                    board.tiles,
-                    cellSize,
-                    cellPadding,
-                    animationDuration,
+                  child: Stack(
+                    children: [
+                      // Background grid cells
+                      ExcludeSemantics(
+                        child: Stack(
+                          children: _buildGridCells(context, cellSize, cellPadding),
+                        ),
+                      ),
+                      
+                      // Tiles
+                      ..._buildTiles(
+                        board.tiles,
+                        cellSize,
+                        cellPadding,
+                        animationDuration
+                      ),
+                      
+                      // Swipe direction indicator overlay
+                      if (_swipeDirection != null && _isSwipeValid && settingsProvider.animationsEnabled)
+                        ExcludeSemantics(
+                          child: _buildSwipeIndicator(context, _swipeDirection!, boardSize),
+                        ),
+                      
+                      // Swipe feedback animation
+                      if (_swipeFeedbackAnimation.value > 0 && settingsProvider.animationsEnabled)
+                        ExcludeSemantics(
+                          child: _buildSwipeFeedbackOverlay(context, gameProvider.lastMoveDirection, boardSize),
+                        ),
+                    ],
                   ),
-                  
-                  // Swipe direction indicator overlay
-                  if (_swipeDirection != null && _isSwipeValid && settingsProvider.animationsEnabled)
-                    _buildSwipeIndicator(_swipeDirection!, boardSize),
-                  
-                  // Swipe feedback animation
-                  AnimatedBuilder(
-                    animation: _swipeFeedbackAnimation,
-                    builder: (context, child) {
-                      return _swipeFeedbackAnimation.value > 0 && settingsProvider.animationsEnabled
-                          ? _buildSwipeFeedbackOverlay(gameProvider.lastMoveDirection, boardSize)
-                          : const SizedBox.shrink();
-                    },
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -222,7 +250,7 @@ class _GameBoardWidgetState extends State<GameBoardWidget> with SingleTickerProv
   }
 
   /// Builds the background grid cells.
-  List<Widget> _buildGridCells(double cellSize, double cellPadding) {
+  List<Widget> _buildGridCells(BuildContext context, double cellSize, double cellPadding) {
     final cells = <Widget>[];
     
     for (int row = 0; row < 4; row++) {
@@ -266,7 +294,7 @@ class _GameBoardWidgetState extends State<GameBoardWidget> with SingleTickerProv
   }
   
   /// Builds a visual indicator for the current swipe direction
-  Widget _buildSwipeIndicator(Direction direction, double boardSize) {
+  Widget _buildSwipeIndicator(BuildContext context, Direction direction, double boardSize) {
     // Define arrow properties based on direction
     IconData arrowIcon;
     Alignment alignment;
@@ -311,7 +339,7 @@ class _GameBoardWidgetState extends State<GameBoardWidget> with SingleTickerProv
   }
   
   /// Builds a visual feedback overlay for a completed swipe
-  Widget _buildSwipeFeedbackOverlay(Direction? direction, double boardSize) {
+  Widget _buildSwipeFeedbackOverlay(BuildContext context, Direction? direction, double boardSize) {
     if (direction == null) return const SizedBox.shrink();
     
     // Create a gradient overlay based on the swipe direction
@@ -338,8 +366,9 @@ class _GameBoardWidgetState extends State<GameBoardWidget> with SingleTickerProv
     }
     
     return Positioned.fill(
-      child: Container(
+      child: Opacity(
         opacity: _swipeFeedbackAnimation.value * 0.3, // Fade out as animation progresses
+        child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8.0),
             gradient: LinearGradient(
@@ -357,4 +386,5 @@ class _GameBoardWidgetState extends State<GameBoardWidget> with SingleTickerProv
       ),
     );
   }
+
 }

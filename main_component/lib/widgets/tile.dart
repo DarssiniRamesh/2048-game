@@ -122,7 +122,12 @@ class _TileWidgetState extends State<TileWidget> with SingleTickerProviderStateM
       left: offset.dx,
       top: offset.dy,
       child: Semantics(
-        label: 'Tile with value ${widget.tile.value}',
+        label: 'Tile ${widget.tile.value}',
+        value: 'at position ${widget.tile.position.row + 1}, ${widget.tile.position.column + 1}'  
+            '${widget.tile.isNew ? ', newly created' : ''}'  
+            '${widget.tile.isMerged ? ', merged' : ''}',
+        selected: widget.tile.isNew || widget.tile.isMerged,
+        liveRegion: widget.tile.isNew || widget.tile.isMerged,
         child: AnimatedBuilder(
           animation: _appearController,
           builder: (context, child) {
@@ -299,4 +304,5 @@ class _TileStyle {
     required this.backgroundColor,
     required this.textStyle,
   });
+
 }
